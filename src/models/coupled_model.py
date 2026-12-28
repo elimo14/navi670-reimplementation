@@ -56,7 +56,8 @@ class TightlyCoupledGNNBKF(nn.Module):
                  n_layers:    int   = 8,
                  state_dim:   int   = 3,
                  init_Q_scale:float = 1e-3,
-                 init_R_scale:float = 1e-2):
+                 init_R_scale:float = 1e-2,
+                 use_dynamic_cov: bool  = False):
         super().__init__()
 
         # ── GNN module ────────────────────────────────────────────────────────
@@ -75,6 +76,8 @@ class TightlyCoupledGNNBKF(nn.Module):
         )
 
         self.state_dim = state_dim
+
+        self.use_dynamic_cov = use_dynamic_cov
 
     def reset_filter(self,
                      x0: Optional[torch.Tensor] = None,
