@@ -17,6 +17,7 @@ Correct residual formula:
   residual = correctedPrM - ||sat_pos - rx_pos|| - cdt
   (clock bias cdt from WLS must be subtracted)
 """
+from src.preprocessing.wls import apply_sagnac_correction
 
 import os
 import numpy as np
@@ -54,6 +55,12 @@ def compute_los_and_residual(rx_pos:       np.ndarray,
     los_vecs  : (n, 3) unit vectors from receiver → satellite
     residuals : (n,) = correctedPrM - geometric_range - cdt
     """
+
+    sx, sy, sz = apply_sagnac_correction(sat_pos[:, 0], sat_pos[:, 1], sat_pos[:, 2], pseudoranges)
+    sat_pos = np.stack([sx, sy, sz], axis=1)
+
+
+
     diff      = sat_pos - rx_pos                              # (n, 3)
     ranges    = np.linalg.norm(diff, axis=1)                  # (n,)
     los_vecs  = diff / (ranges[:, np.newaxis] + 1e-10)       # (n, 3)
