@@ -1,0 +1,101 @@
+"""
+run_ablation_threshold.py
+--------------------------
+Ablation study: effect of cosine similarity edge threshold on accuracy.
+
+The paper uses threshold=0.5 (Tables 11-12 of navi_670).
+We test 0.3, 0.5, 0.7 with fixed seed=42, n_layers=8.
+
+Run from project root:
+    python run_ablation_threshold.py
+Output:
+    ablation_threshold_results.json
+"""
+import sys, json, os
+sys.path.insert(0, ".")
+
+import random
+import numpy as np
+import torch
+
+from configs.train_config import get_phone_dirs, TRAIN_DRIVES, TEST_DRIVES
+from src.train import train
+
+def set_seed(seed=42):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark     = False
+
+train_dirs = get_phone_dirs(TRAIN_DRIVES)
+test_dirs  = get_phone_dirs(TEST_DRIVES)
+
+print(f"Train phones : {len(train_dirs)}")
+print(f"Test  phones : {len(test_dirs)}")
+print(f"Fixed seed   : 42  |  n_layers : 8")
+
+thresholds = [0.3, 0.5, 0.7]
+results    = []
+
+for threshold in thresholds:
+    set_seed(42)
+    print(f"\n{'='*60}")
+    print(f"threshold = {threshold}  "
+          f"({thresholds.index(threshold)+1}/{len(thresholds)})")
+    print(f"{'='*60}")
+
+    save_dir = f"checkpoints_thr{str(threshold).replace('.','')}"
+    os.makedirs(save_dir, exist_ok=True)
+
+    _, history = train({
+        "train_dirs":   train_dirs,
+        "test_dirs":    test_dirs,
+        "n_epochs":     11,
+        "lr":           0.001,
+        "weight_decay": 5e-4,
+        "hidden_dim":   128,
+        "n_layers":     8,
+        "threshold":    threshold,     # ← the variable
+        "device":       "cpu",
+        "save_dir":     save_dir,
+        "log_every":    1,
+        "seed":         42,
+    })
+
+    final = history[-1]
+    row = {
+        "threshold":     threshold,
+        "north_mean":    final.get("north_mean",   float("nan")),
+        "east_mean":     final.get("east_mean",    float("nan")),
+        "north_median":  final.get("north_median", float("nan")),
+        "east_median":   final.get("east_median",  float("nan")),
+        "loss":          final.get("loss",          float("nan")),
+        "err3d":         final.get("mean_err_3d",   float("nan")),
+    }
+    results.append(row)
+    print(f"\nthreshold={threshold}: "
+          f"N={row['north_mean']:.2f} m  "
+          f"E={row['east_mean']:.2f} m  "
+          f"N_med={row['north_median']:.2f} m")
+
+    with open("ablation_threshold_results.json", "w") as f:
+        json.dump(results, f, indent=2)
+
+# ── summary ───────────────────────────────────────────────────────────────────
+print(f"\n{'='*60}")
+print("ABLATION: Edge Similarity Threshold (seed=42, layers=8)")
+print(f"{'='*60}")
+print(f"{'Thresh':>7} {'N mean':>9} {'E mean':>9} "
+      f"{'N median':>10} {'E median':>10}")
+print("-"*50)
+for r in results:
+    marker = " <- paper" if r["threshold"] == 0.5 else ""
+    print(f"{r['threshold']:>7.1f} "
+          f"{r['north_mean']:>9.2f} "
+          f"{r['east_mean']:>9.2f} "
+          f"{r['north_median']:>10.2f} "
+          f"{r['east_median']:>10.2f}"
+          f"{marker}")
+
+print(f"\nSaved: ablation_threshold_results.json")
