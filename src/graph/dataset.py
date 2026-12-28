@@ -150,6 +150,8 @@ class GNSSGraphDataset(Dataset):
         correction = feat.get("correction", np.full(3, np.nan))
         has_gt     = not np.isnan(correction).any()
 
+
+
         # ── build PyG Data object ─────────────────────────────────────────────
         data_obj = Data(
             x          = torch.tensor(X, dtype=torch.float32),
@@ -165,6 +167,16 @@ class GNSSGraphDataset(Dataset):
             has_gt     = torch.tensor([has_gt],   dtype=torch.bool),
         )
         data_obj.phone_id = torch.tensor([phone_id], dtype=torch.long)
+
+
+
+        
+        codes = {"gps": 0, "glonass": 1, "galileo": 2, "beidou": 3, "qzss": 4, "sbas": 5, "irnss": 6}
+        const_id = np.array([codes.get(str(c).lower(), 7) for c in const_types])
+        data_obj.const_id = torch.tensor(const_id, dtype=torch.long)
+
+
+
         return data_obj
 
     # ── PyG Dataset interface ─────────────────────────────────────────────────
