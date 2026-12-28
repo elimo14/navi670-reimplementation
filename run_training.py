@@ -9,6 +9,20 @@ sys.path.insert(0, ".")
 from configs.train_config import get_phone_dirs, TRAIN_DRIVES, TEST_DRIVES
 from src.train import train
 
+import random
+import numpy as np
+import torch
+
+def set_seed(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark     = False
+
+set_seed(42)   # fix for reproducibility
+
+
 train_dirs = get_phone_dirs(TRAIN_DRIVES)
 test_dirs  = get_phone_dirs(TEST_DRIVES)
 
@@ -27,4 +41,5 @@ train({
     "device":       "cpu",
     "save_dir":     "checkpoints",
     "log_every":    1,
+    "seed": 42,
 })
