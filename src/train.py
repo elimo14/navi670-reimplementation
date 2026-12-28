@@ -314,9 +314,24 @@ def train(config: Dict = None):
         "device":        "cpu",
         "save_dir":      "checkpoints",
         "log_every":     1,               # print every N epochs
+        "use_dynamic_cov": False,
+        "seed": 42,
     }
     if config:
         cfg.update(config)
+
+
+    # ── set seed for full reproducibility ─────────────────────────────────────
+    import random
+    seed = cfg.get("seed", 42)
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark     = False
+    print(f"Seed        : {seed}")
+    # ──────────────────────────────────────────────────────────────────────────
+
 
     device = torch.device(cfg["device"])
     os.makedirs(cfg["save_dir"], exist_ok=True)
