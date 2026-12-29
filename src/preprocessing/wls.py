@@ -1,30 +1,3 @@
-"""
-wls.py
-------
-Weighted Least Squares (WLS) GNSS positioning with two key improvements
-over the previous gnss_lib_py version:
-
-  1. Sagnac / Earth-rotation correction (Kaggle baseline notebook)
-     The satellite positions in the derived CSV are in ECEF at the
-     signal EMISSION time. While the signal travels ~67 ms, the Earth
-     rotates by omega_e * 0.067 ≈ 0.00048 rad. At satellite altitude
-     (~26 000 km), ignoring this rotation causes ~12 m of error per
-     satellite, and can push WLS positions 50-200 m from the truth.
-
-     Fix: rotate each satellite's x/y position by the angle the Earth
-     turns during the signal flight time before calling the WLS solver.
-
-  2. Warm-start across epochs (Kaggle simple_pipeline)
-     Restarting the iterative WLS from [0,0,0,0] each epoch is slow
-     and can converge to a wrong local minimum. Using the previous
-     epoch's solution as the initial guess dramatically improves
-     convergence speed and accuracy.
-
-Reference:
-  kaggle.com/c/google-smartphone-decimeter-challenge
-  notebooks: gsdc-reproducing-baseline-wls-on-one-measurement
-             least-squares-solution-from-gnss-derived-data
-"""
 """wls.py - Sagnac-corrected, warm-start WLS with correct per-satellite dedup."""
 import os
 import numpy as np
@@ -38,7 +11,7 @@ from gnss_lib_py.parsers.google_decimeter import (
 OMEGA_E     = 7.2921151467e-5
 LIGHT_SPEED = 299_792_458
 MIN_SATS    = 4
-ELEV_MASK_DEG = 15.0
+ELEV_MASK_DEG = 20.0
 
 def apply_sagnac_correction(sat_x, sat_y, sat_z, corr_pr):
     angle = OMEGA_E * corr_pr / LIGHT_SPEED
@@ -154,6 +127,15 @@ def compute_position_from_path(derived_csv_path, ground_truth_path):
                     w2 = np.sin(el[m2]) ** 2 / np.clip(pr_unc[m2], 1e-3, None)
                     x_hat, _ = iterative_wls(sat_pos[m2], corr_pr[m2], w2,
                                              x0=x_hat, groups=None)
+
+
+                    for _ in range(2):
+                        rr = np.linalg.norm(sat_pos[m2] - x_hat[:3], axis=1)
+                        r  = corr_pr[m2] - rr - x_hat[3]
+                        s  = max(1.4826 * np.median(np.abs(r - np.median(r))), 3.0)
+                        h  = np.minimum(1.0, 1.345 * s / np.maximum(np.abs(r), 1e-6))
+                        x_hat, _ = iterative_wls(sat_pos[m2], corr_pr[m2], w2 * h,
+                                                 x0=x_hat, groups=None)
         except Exception:
             x_hat = np.full(4, np.nan)
 
